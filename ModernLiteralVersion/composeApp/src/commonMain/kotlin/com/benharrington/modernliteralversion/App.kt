@@ -94,7 +94,7 @@ fun App() {
         var selectedBookIndex by remember { mutableStateOf(0) }
         var selectedChapter by remember { mutableStateOf(1) }
         var bibleData by remember { mutableStateOf<Map<String, Map<String, List<String>>>?>(null) }
-        var highlightedVerses by remember { mutableStateOf(setOf<String>()) }
+        var highlightedVerses by remember { mutableStateOf(HighlightStore.load()) }
 
         AnimatedContent(
             targetState = screen,
@@ -130,6 +130,7 @@ fun App() {
                             highlightedVerses - verseKey
                         else
                             highlightedVerses + verseKey
+                        HighlightStore.save(highlightedVerses)
                     },
                     onBibleLoaded = { bibleData = it },
                     onBack = { screen = Screen.CHAPTERS }
