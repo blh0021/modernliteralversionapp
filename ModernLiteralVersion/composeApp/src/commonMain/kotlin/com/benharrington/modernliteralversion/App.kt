@@ -31,6 +31,7 @@ import modernliteralversion.composeapp.generated.resources.Res
 private val SoftBlue = Color(0xFF7EB8D4)
 private val NotesBlue = Color(0xFF1565C0)
 private val ChristRed = Color(0xFFC62828)
+private val HighlightYellow = Color(0xFFFFEE88)
 
 private fun parseVerseHtml(html: String): AnnotatedString = buildAnnotatedString {
     var i = 0
@@ -93,6 +94,7 @@ fun App() {
         var selectedBookIndex by remember { mutableStateOf(0) }
         var selectedChapter by remember { mutableStateOf(1) }
         var bibleData by remember { mutableStateOf<Map<String, Map<String, List<String>>>?>(null) }
+        var highlightedVerses by remember { mutableStateOf(setOf<String>()) }
 
         AnimatedContent(
             targetState = screen,
@@ -122,6 +124,13 @@ fun App() {
                     bookKey = "${selectedBookIndex + 1}",
                     chapter = selectedChapter,
                     bibleData = bibleData,
+                    highlightedVerses = highlightedVerses,
+                    onHighlightToggle = { verseKey ->
+                        highlightedVerses = if (verseKey in highlightedVerses)
+                            highlightedVerses - verseKey
+                        else
+                            highlightedVerses + verseKey
+                    },
                     onBibleLoaded = { bibleData = it },
                     onBack = { screen = Screen.CHAPTERS }
                 )
@@ -325,6 +334,8 @@ private fun VerseScreen(
     bookKey: String,
     chapter: Int,
     bibleData: Map<String, Map<String, List<String>>>?,
+    highlightedVerses: Set<String>,
+    onHighlightToggle: (String) -> Unit,
     onBibleLoaded: (Map<String, Map<String, List<String>>>) -> Unit,
     onBack: () -> Unit
 ) {
@@ -380,15 +391,21 @@ private fun VerseScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 itemsIndexed(verses) { index, verse ->
+                    val verseKey = "$bookKey:$chapter:$index"
+                    val isHighlighted = verseKey in highlightedVerses
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onHighlightToggle(verseKey) }
+                            .background(if (isHighlighted) HighlightYellow else Color.Transparent)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.Start
                     ) {
                         Text(
                             text = "${index + 1}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = if (isHighlighted) Color(0xFF8B6914) else MaterialTheme.colorScheme.primary,
                             modifier = Modifier
                                 .width(28.dp)
                                 .padding(top = 3.dp)
