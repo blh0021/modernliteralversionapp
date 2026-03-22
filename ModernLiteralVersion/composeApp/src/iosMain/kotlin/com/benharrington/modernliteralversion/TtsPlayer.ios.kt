@@ -1,11 +1,13 @@
 package com.benharrington.modernliteralversion
 
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.AVFAudio.AVSpeechBoundary
 import platform.AVFAudio.AVSpeechSynthesizer
 import platform.AVFAudio.AVSpeechSynthesizerDelegateProtocol
 import platform.AVFAudio.AVSpeechUtterance
-import platform.AVFAudio.AVSpeechBoundaryImmediate
 import platform.darwin.NSObject
 
+@OptIn(ExperimentalForeignApi::class)
 actual object TtsPlayer {
     private val synthesizer = AVSpeechSynthesizer()
     private var delegate: SynthDelegate? = null
@@ -20,7 +22,7 @@ actual object TtsPlayer {
     }
 
     actual fun stop() {
-        synthesizer.stopSpeakingAtBoundary(AVSpeechBoundaryImmediate)
+        synthesizer.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate)
     }
 }
 
