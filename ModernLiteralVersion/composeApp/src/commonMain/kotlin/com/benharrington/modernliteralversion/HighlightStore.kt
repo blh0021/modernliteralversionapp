@@ -1,6 +1,6 @@
 package com.benharrington.modernliteralversion
 
 expect object HighlightStore {
-    fun load(): Set<String>
-    fun save(highlights: Set<String>)
+    fun load(): Map<String, String>
+    fun save(highlights: Map<String, String>)
 }

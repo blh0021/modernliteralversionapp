@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,10 +13,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,7 +34,14 @@ import modernliteralversion.composeapp.generated.resources.Res
 private val SoftBlue = Color(0xFF7EB8D4)
 private val NotesBlue = Color(0xFF1565C0)
 private val ChristRed = Color(0xFFC62828)
-private val HighlightYellow = Color(0xFFFFEE88)
+
+private enum class HighlightColor(val color: Color, val numberColor: Color) {
+    YELLOW(Color(0xFFFFEE88), Color(0xFF8B6914)),
+    PINK(Color(0xFFFFB3C6), Color(0xFF8B0030)),
+    GREEN(Color(0xFFB5EAD7), Color(0xFF2D6B52)),
+    BLUE(Color(0xFFBDE0FE), Color(0xFF1565C0)),
+    PURPLE(Color(0xFFDDB4F4), Color(0xFF6A2A9B))
+}
 
 private fun parseVerseHtml(html: String): AnnotatedString = buildAnnotatedString {
     var i = 0
@@ -94,7 +104,14 @@ fun App() {
         var selectedBookIndex by remember { mutableStateOf(0) }
         var selectedChapter by remember { mutableStateOf(1) }
         var bibleData by remember { mutableStateOf<Map<String, Map<String, List<String>>>?>(null) }
-        var highlightedVerses by remember { mutableStateOf(HighlightStore.load()) }
+        var activeColor by remember { mutableStateOf(HighlightColor.YELLOW) }
+        var highlightedVerses by remember {
+            mutableStateOf(
+                HighlightStore.load().mapNotNull { (k, v) ->
+                    try { k to HighlightColor.valueOf(v) } catch (_: Exception) { null }
+                }.toMap()
+            )
+        }
 
         AnimatedContent(
             targetState = screen,
@@ -125,12 +142,14 @@ fun App() {
                     chapter = selectedChapter,
                     bibleData = bibleData,
                     highlightedVerses = highlightedVerses,
+                    activeColor = activeColor,
+                    onColorSelected = { activeColor = it },
                     onHighlightToggle = { verseKey ->
-                        highlightedVerses = if (verseKey in highlightedVerses)
-                            highlightedVerses - verseKey
-                        else
-                            highlightedVerses + verseKey
-                        HighlightStore.save(highlightedVerses)
+                        val updated = highlightedVerses.toMutableMap()
+                        if (updated[verseKey] == activeColor) updated.remove(verseKey)
+                        else updated[verseKey] = activeColor
+                        highlightedVerses = updated
+                        HighlightStore.save(updated.mapValues { it.value.name })
                     },
                     onBibleLoaded = { bibleData = it },
                     onBack = { screen = Screen.CHAPTERS }
@@ -330,12 +349,40 @@ private fun ChapterSelectScreen(bookName: String, chapterCount: Int, onBack: () 
 }
 
 @Composable
+private fun ColorPicker(activeColor: HighlightColor, onColorSelected: (HighlightColor) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        HighlightColor.entries.forEach { hc ->
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(hc.color)
+                    .then(
+                        if (hc == activeColor)
+                            Modifier.border(2.dp, Color(0xFF444444), CircleShape)
+                        else
+                            Modifier
+                    )
+                    .clickable { onColorSelected(hc) }
+            )
+        }
+    }
+}
+
+@Composable
 private fun VerseScreen(
     bookName: String,
     bookKey: String,
     chapter: Int,
     bibleData: Map<String, Map<String, List<String>>>?,
-    highlightedVerses: Set<String>,
+    highlightedVerses: Map<String, HighlightColor>,
+    activeColor: HighlightColor,
+    onColorSelected: (HighlightColor) -> Unit,
     onHighlightToggle: (String) -> Unit,
     onBibleLoaded: (Map<String, Map<String, List<String>>>) -> Unit,
     onBack: () -> Unit
@@ -381,6 +428,10 @@ private fun VerseScreen(
 
         HorizontalDivider()
 
+        ColorPicker(activeColor = activeColor, onColorSelected = onColorSelected)
+
+        HorizontalDivider()
+
         if (verses == null) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -393,12 +444,12 @@ private fun VerseScreen(
             ) {
                 itemsIndexed(verses) { index, verse ->
                     val verseKey = "$bookKey:$chapter:$index"
-                    val isHighlighted = verseKey in highlightedVerses
+                    val highlight = highlightedVerses[verseKey]
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onHighlightToggle(verseKey) }
-                            .background(if (isHighlighted) HighlightYellow else Color.Transparent)
+                            .background(highlight?.color ?: Color.Transparent)
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.Start
                     ) {
@@ -406,7 +457,7 @@ private fun VerseScreen(
                             text = "${index + 1}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isHighlighted) Color(0xFF8B6914) else MaterialTheme.colorScheme.primary,
+                            color = highlight?.numberColor ?: MaterialTheme.colorScheme.primary,
                             modifier = Modifier
                                 .width(28.dp)
                                 .padding(top = 3.dp)
