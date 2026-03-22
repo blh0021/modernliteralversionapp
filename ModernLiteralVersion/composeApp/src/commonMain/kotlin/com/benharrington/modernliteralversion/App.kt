@@ -43,6 +43,21 @@ private enum class HighlightColor(val color: Color, val numberColor: Color) {
     PURPLE(Color(0xFFDDB4F4), Color(0xFF6A2A9B))
 }
 
+private fun stripHtml(html: String): String = buildString {
+    var i = 0
+    while (i < html.length) {
+        if (html[i] == '<') {
+            val end = html.indexOf('>', i)
+            if (end == -1) { append(html[i]); i++; continue }
+            i = end + 1
+        } else {
+            val nextTag = html.indexOf('<', i)
+            append(if (nextTag == -1) html.substring(i) else html.substring(i, nextTag))
+            i = if (nextTag == -1) html.length else nextTag
+        }
+    }
+}
+
 private fun parseVerseHtml(html: String): AnnotatedString = buildAnnotatedString {
     var i = 0
     while (i < html.length) {
@@ -402,6 +417,22 @@ private fun VerseScreen(
     }
 
     val verses = bibleData?.get(bookKey)?.get("$chapter")
+    var isSpeaking by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose { TtsPlayer.stop() }
+    }
+
+    fun toggleTts() {
+        if (isSpeaking) {
+            TtsPlayer.stop()
+            isSpeaking = false
+        } else if (verses != null) {
+            val text = verses.mapIndexed { i, v -> "${i + 1}. ${stripHtml(v)}" }.joinToString(" ")
+            isSpeaking = true
+            TtsPlayer.speak(text) { isSpeaking = false }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -422,8 +453,16 @@ private fun VerseScreen(
                 text = "$bookName $chapter",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp)
             )
+            IconButton(
+                onClick = { toggleTts() },
+                enabled = verses != null
+            ) {
+                Text(text = if (isSpeaking) "⏹" else "▶", fontSize = 22.sp)
+            }
         }
 
         HorizontalDivider()
